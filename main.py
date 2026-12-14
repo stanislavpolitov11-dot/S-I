@@ -102,7 +102,7 @@ def main(page: ft.Page):
     def build_controls(prompt: str):
         controls_area.controls.clear()
         clean_prompt = (prompt or "").strip()
-        if clean_prompt:
+        if clean_prompt and clean_prompt != ">":
             controls_area.controls.append(
                 ft.Text(clean_prompt, size=15, weight="bold", color="#4DD0E1")
             )
@@ -137,7 +137,7 @@ def main(page: ft.Page):
                 btn_content_items.append(ft.Text(f"{k} — {lbl}", size=14))
 
                 buttons.append(
-                    ft.ElevatedButton(
+                    ft.Button(
                         content=ft.Row(btn_content_items, spacing=6, tight=True),
                         on_click=lambda _, v=k, l=lbl: (update_hero_banner(l), send_answer(v)),
                         bgcolor="#242936",
@@ -157,7 +157,7 @@ def main(page: ft.Page):
             height=45,
             on_submit=lambda e: send_answer(e.control.value or ""),
         )
-        ok_btn = ft.ElevatedButton(
+        ok_btn = ft.Button(
             content=ft.Text("ОК / Далее"),
             height=45,
             bgcolor="#2E7D32",
@@ -189,7 +189,7 @@ def main(page: ft.Page):
         page.update()
 
     def mobile_input(prompt=""):
-        if prompt:
+        if prompt and str(prompt).strip() != ">":
             mobile_print(prompt)
         build_controls(str(prompt))
         return input_queue.get()
@@ -198,24 +198,33 @@ def main(page: ft.Page):
     builtins.input = mobile_input
 
     page.add(
-        ft.Container(
-            content=ft.Text("S&I FIGHT 2.3 — FULL EDITION", size=18, weight="bold", color="#FFC107"),
-            padding=4,
-        ),
-        hero_banner,
-        ft.Container(
-            content=log_view,
+        ft.SafeArea(
             expand=True,
-            bgcolor="#1A1D24",
-            border_radius=10,
-            padding=10,
-        ),
-        ft.Container(
-            content=controls_area,
-            bgcolor="#161920",
-            border_radius=10,
-            padding=10,
-        ),
+            content=ft.Column(
+                expand=True,
+                spacing=8,
+                controls=[
+                    ft.Container(
+                        content=ft.Text("S&I FIGHT 2.3 — FULL EDITION", size=18, weight="bold", color="#FFC107"),
+                        padding=4,
+                    ),
+                    hero_banner,
+                    ft.Container(
+                        content=log_view,
+                        expand=True,
+                        bgcolor="#1A1D24",
+                        border_radius=10,
+                        padding=10,
+                    ),
+                    ft.Container(
+                        content=controls_area,
+                        bgcolor="#161920",
+                        border_radius=10,
+                        padding=10,
+                    ),
+                ],
+            ),
+        )
     )
     page.update()
 
