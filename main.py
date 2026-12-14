@@ -27,7 +27,7 @@ CHAR_ICONS = {
 
 def main(page: ft.Page):
     page.title = "S&I Fight 2.3"
-    page.theme_mode = ft.ThemeMode.DARK
+    page.theme_mode = "dark"
     page.padding = 12
     page.bgcolor = "#121418"
 
@@ -38,21 +38,21 @@ def main(page: ft.Page):
         src="stasyan.png",
         width=130,
         height=130,
-        fit=ft.ImageFit.CONTAIN,
+        fit="contain",
         visible=False,
     )
     active_icon = ft.Image(
         src="stasyan_icon.png",
         width=40,
         height=40,
-        fit=ft.ImageFit.CONTAIN,
+        fit="contain",
         visible=False,
     )
     active_char_label = ft.Text(
         "",
         size=18,
-        weight=ft.FontWeight.BOLD,
-        color=ft.Colors.CYAN_300,
+        weight="bold",
+        color="#4DD0E1",
     )
     hero_banner = ft.Container(
         content=ft.Row(
@@ -61,12 +61,12 @@ def main(page: ft.Page):
                 ft.Column(
                     [
                         ft.Row([active_icon, active_char_label], spacing=8),
-                        ft.Text("Готов к бою", size=12, color=ft.Colors.GREY_400),
+                        ft.Text("Готов к бою", size=12, color="#BDBDBD"),
                     ],
-                    alignment=ft.MainAxisAlignment.CENTER,
+                    alignment="center",
                 ),
             ],
-            alignment=ft.MainAxisAlignment.CENTER,
+            alignment="center",
             spacing=15,
         ),
         bgcolor="#1E222B",
@@ -92,7 +92,7 @@ def main(page: ft.Page):
     def send_answer(val: str):
         if val.strip():
             log_view.controls.append(
-                ft.Text(f"▶ {val}", size=14, color=ft.Colors.AMBER_300, weight=ft.FontWeight.BOLD)
+                ft.Text(f"▶ {val}", size=14, color="#FFD54F", weight="bold")
             )
             update_hero_banner(val)
         controls_area.controls.clear()
@@ -104,7 +104,7 @@ def main(page: ft.Page):
         clean_prompt = (prompt or "").strip()
         if clean_prompt:
             controls_area.controls.append(
-                ft.Text(clean_prompt, size=15, weight=ft.FontWeight.BOLD, color=ft.Colors.CYAN_300)
+                ft.Text(clean_prompt, size=15, weight="bold", color="#4DD0E1")
             )
 
         bracket_opts = re.findall(r"\[([A-Za-zА-Яа-я0-9+\-]+)\]\s*([^\[\]\n]+)", clean_prompt)
@@ -130,7 +130,7 @@ def main(page: ft.Page):
                 for char_name, icon_file in CHAR_ICONS.items():
                     if char_name.lower() in lbl.lower():
                         btn_content_items.append(
-                            ft.Image(src=icon_file, width=28, height=28, fit=ft.ImageFit.CONTAIN)
+                            ft.Image(src=icon_file, width=28, height=28, fit="contain")
                         )
                         break
 
@@ -141,7 +141,7 @@ def main(page: ft.Page):
                         content=ft.Row(btn_content_items, spacing=6, tight=True),
                         on_click=lambda _, v=k, l=lbl: (update_hero_banner(l), send_answer(v)),
                         bgcolor="#242936",
-                        color=ft.Colors.WHITE,
+                        color="#FFFFFF",
                     )
                 )
 
@@ -160,8 +160,8 @@ def main(page: ft.Page):
         ok_btn = ft.ElevatedButton(
             content=ft.Text("ОК / Далее"),
             height=45,
-            bgcolor=ft.Colors.GREEN_700,
-            color=ft.Colors.WHITE,
+            bgcolor="#2E7D32",
+            color="#FFFFFF",
             on_click=lambda _: send_answer(text_field.value or ""),
         )
         controls_area.controls.append(ft.Row([text_field, ok_btn], spacing=8))
@@ -174,14 +174,14 @@ def main(page: ft.Page):
 
         update_hero_banner(msg)
 
-        color = ft.Colors.WHITE
+        color = "#FFFFFF"
         low = msg.lower()
         if "победа" in low or "награда" in low or ("+" in msg and "sip" in low):
-            color = ft.Colors.GREEN_400
+            color = "#66BB6A"
         elif "урон" in low or "крит" in low or "погиб" in low or "поражение" in low:
-            color = ft.Colors.RED_400
+            color = "#EF5350"
         elif "===" in msg or "---" in msg:
-            color = ft.Colors.BLUE_300
+            color = "#64B5F6"
 
         log_view.controls.append(ft.Text(msg, size=14, color=color))
         if len(log_view.controls) > 120:
@@ -199,7 +199,7 @@ def main(page: ft.Page):
 
     page.add(
         ft.Container(
-            content=ft.Text("S&I FIGHT 2.3 — FULL EDITION", size=18, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER),
+            content=ft.Text("S&I FIGHT 2.3 — FULL EDITION", size=18, weight="bold", color="#FFC107"),
             padding=ft.padding.only(bottom=4),
         ),
         hero_banner,
