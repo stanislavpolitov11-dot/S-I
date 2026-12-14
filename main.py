@@ -1,159 +1,235 @@
+import builtins
+import threading
+import queue
+import re
 import flet as ft
-import engine  # Подключаем ваш готовый файл!
+import engine  # Ваш полный файл игры
+
+# Полные спрайты в рост (для верхнего баннера боя)
+CHAR_SPRITES = {
+    "Стасян": "stasyan.png",
+    "Ромчег": "romcheg.png",
+    "Шкипер": "shkiper.png",
+    "Чокобой": "chokoboy.png",
+    "Тимоха": "timoha.png",
+    "Мерон": "meron.png",
+}
+
+# Портретные иконки голов (для кнопок выбора и карточек)
+CHAR_ICONS = {
+    "Стасян": "stasyan_icon.png",
+    "Ромчег": "romcheg_icon.png",
+    "Шкипер": "shkiper_icon.png",
+    "Чокобой": "chokoboy_icon.png",
+    "Тимоха": "timoha_icon.png",
+    "Мерон": "meron_icon.png",
+}
 
 def main(page: ft.Page):
-    page.title = "S&I Fight 2.3 Mobile"
+    page.title = "S&I Fight 2.3"
     page.theme_mode = ft.ThemeMode.DARK
-    page.padding = 15
-    page.scroll = ft.ScrollMode.AUTO
+    page.padding = 12
+    page.bgcolor = "#121418"
 
-    manager = engine.AccountManager()
-    state = {
-        "account_name": "Безликий аккаунт",
-        "account": manager.guest()[1],
-        "player": None,
-        "enemy": None,
-        "match": None,
-    }
+    input_queue = queue.Queue()
 
-    log_box = ft.Column(spacing=4)
+    # Виджеты отображения активного персонажа
+    active_sprite = ft.Image(
+        src="stasyan.png",
+        width=130,
+        height=130,
+        fit=ft.ImageFit.CONTAIN,
+        visible=False,
+    )
+    active_icon = ft.Image(
+        src="stasyan_icon.png",
+        width=40,
+        height=40,
+        fit=ft.ImageFit.CONTAIN,
+        visible=False,
+    )
+    active_char_label = ft.Text(
+        "",
+        size=18,
+        weight=ft.FontWeight.BOLD,
+        color=ft.Colors.CYAN_300,
+    )
+    hero_banner = ft.Container(
+        content=ft.Row(
+            [
+                active_sprite,
+                ft.Column(
+                    [
+                        ft.Row([active_icon, active_char_label], spacing=8),
+                        ft.Text("Готов к бою", size=12, color=ft.Colors.GREY_400),
+                    ],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                ),
+            ],
+            alignment=ft.MainAxisAlignment.CENTER,
+            spacing=15,
+        ),
+        bgcolor="#1E222B",
+        border_radius=12,
+        padding=8,
+        visible=False,
+    )
 
-    def add_log(text: str):
-        log_box.controls.append(ft.Text(text, size=14))
-        if len(log_box.controls) > 12:
-            log_box.controls.pop(0)
+    log_view = ft.ListView(expand=True, spacing=4, auto_scroll=True)
+    controls_area = ft.Column(spacing=8)
 
-    # Перехватываем стандартный print из вашего engine.py, чтобы он выводился на экран телефона
-    import builtins
-    original_print = builtins.print
+    def update_hero_banner(text: str):
+        for char_name, sprite_file in CHAR_SPRITES.items():
+            if char_name.lower() in text.lower():
+                active_sprite.src = sprite_file
+                active_sprite.visible = True
+                active_icon.src = CHAR_ICONS.get(char_name, sprite_file)
+                active_icon.visible = True
+                active_char_label.value = char_name
+                hero_banner.visible = True
+                break
+
+    def send_answer(val: str):
+        if val.strip():
+            log_view.controls.append(
+                ft.Text(f"▶ {val}", size=14, color=ft.Colors.AMBER_300, weight=ft.FontWeight.BOLD)
+            )
+            update_hero_banner(val)
+        controls_area.controls.clear()
+        page.update()
+        input_queue.put(val)
+
+    def build_controls(prompt: str):
+        controls_area.controls.clear()
+        clean_prompt = (prompt or "").strip()
+        if clean_prompt:
+            controls_area.controls.append(
+                ft.Text(clean_prompt, size=15, weight=ft.FontWeight.BOLD, color=ft.Colors.CYAN_300)
+            )
+
+        bracket_opts = re.findall(r"\[([A-Za-zА-Яа-я0-9+\-]+)\]\s*([^\[\]\n]+)", clean_prompt)
+
+        recent_lines = []
+        for ctrl in log_view.controls[-15:]:
+            if isinstance(ctrl, ft.Text) and ctrl.value:
+                recent_lines.append(ctrl.value)
+        recent_text = "\n".join(recent_lines)
+
+        list_opts = re.findall(r"(?:^|\n)\s*([A-Za-zА-Яа-я0-9]{1,2})[\]\)\.\:\-]\s+([^\n]+)", recent_text)
+
+        buttons = []
+        seen_keys = set()
+
+        for key, label in bracket_opts + list_opts:
+            k = key.strip()
+            lbl = label.strip()
+            if k not in seen_keys and len(lbl) < 45:
+                seen_keys.add(k)
+
+                btn_content_items = []
+                for char_name, icon_file in CHAR_ICONS.items():
+                    if char_name.lower() in lbl.lower():
+                        btn_content_items.append(
+                            ft.Image(src=icon_file, width=28, height=28, fit=ft.ImageFit.CONTAIN)
+                        )
+                        break
+
+                btn_content_items.append(ft.Text(f"{k} — {lbl}", size=14))
+
+                buttons.append(
+                    ft.ElevatedButton(
+                        content=ft.Row(btn_content_items, spacing=6, tight=True),
+                        on_click=lambda _, v=k, l=lbl: (update_hero_banner(l), send_answer(v)),
+                        bgcolor="#242936",
+                        color=ft.Colors.WHITE,
+                    )
+                )
+
+        if buttons:
+            rows = []
+            for i in range(0, len(buttons), 2):
+                rows.append(ft.Row(buttons[i:i+2], wrap=True, spacing=8))
+            controls_area.controls.extend(rows)
+
+        text_field = ft.TextField(
+            hint_text="Введите ответ или нажмите ОК...",
+            expand=True,
+            height=45,
+            on_submit=lambda e: send_answer(e.control.value or ""),
+        )
+        ok_btn = ft.ElevatedButton(
+            content=ft.Text("ОК / Далее"),
+            height=45,
+            bgcolor=ft.Colors.GREEN_700,
+            color=ft.Colors.WHITE,
+            on_click=lambda _: send_answer(text_field.value or ""),
+        )
+        controls_area.controls.append(ft.Row([text_field, ok_btn], spacing=8))
+        page.update()
+
     def mobile_print(*args, **kwargs):
         msg = " ".join(str(a) for a in args)
-        original_print(*args, **kwargs)
-        if msg.strip():
-            add_log(msg)
+        if not msg.strip():
+            return
+
+        update_hero_banner(msg)
+
+        color = ft.Colors.WHITE
+        low = msg.lower()
+        if "победа" in low or "награда" in low or ("+" in msg and "sip" in low):
+            color = ft.Colors.GREEN_400
+        elif "урон" in low or "крит" in low or "погиб" in low or "поражение" in low:
+            color = ft.Colors.RED_400
+        elif "===" in msg or "---" in msg:
+            color = ft.Colors.BLUE_300
+
+        log_view.controls.append(ft.Text(msg, size=14, color=color))
+        if len(log_view.controls) > 120:
+            del log_view.controls[:30]
+        page.update()
+
+    def mobile_input(prompt=""):
+        if prompt:
+            mobile_print(prompt)
+        build_controls(str(prompt))
+        return input_queue.get()
+
     builtins.print = mobile_print
+    builtins.input = mobile_input
 
-    def show_login():
-        page.clean()
-        login_input = ft.TextField(label="Логин (или пусто для Гостя)")
-        pass_input = ft.TextField(label="Пароль", password=True)
+    page.add(
+        ft.Container(
+            content=ft.Text("S&I FIGHT 2.3 — FULL EDITION", size=18, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER),
+            padding=ft.padding.only(bottom=4),
+        ),
+        hero_banner,
+        ft.Container(
+            content=log_view,
+            expand=True,
+            bgcolor="#1A1D24",
+            border_radius=10,
+            padding=10,
+        ),
+        ft.Container(
+            content=controls_area,
+            bgcolor="#161920",
+            border_radius=10,
+            padding=10,
+        ),
+    )
+    page.update()
 
-        def on_login(e):
-            name = login_input.value.strip()
-            if not name:
-                state["account_name"], state["account"] = manager.guest()
-                show_menu()
-                return
-            acc = manager.authenticate(name, pass_input.value)
-            if acc:
-                state["account_name"], state["account"] = name, acc
-                show_menu()
+    def run_full_game():
+        try:
+            if hasattr(engine, "main"):
+                engine.main()
+            elif hasattr(engine, "game_loop"):
+                engine.game_loop()
             else:
-                page.snack_bar = ft.SnackBar(ft.Text("Неверный логин или пароль"))
-                page.snack_bar.open = True
-                page.update()
+                mobile_print("Ошибка: не найдена стартовая функция main() в engine.py")
+        except Exception as exc:
+            mobile_print(f"Игровое событие завершено: {exc}")
 
-        page.add(
-            ft.Text("S&I Fight 2.3 Mobile", size=28, weight=ft.FontWeight.BOLD),
-            login_input,
-            pass_input,
-            ft.ElevatedButton("Войти / Играть гостем", on_click=on_login, width=300, height=50),
-        )
+    threading.Thread(target=run_full_game, daemon=True).start()
 
-    def show_menu():
-        page.clean()
-        acc = state["account"]
-        chars = acc.get("characters", ["Чокобой"])
-        char_dropdown = ft.Dropdown(
-            label="Выберите бойца",
-            value=chars[0],
-            options=[ft.dropdown.Option(c) for c in chars],
-        )
-
-        def start_quick_battle(e):
-            c_name = char_dropdown.value
-            meta = engine.CHARACTER_DATA.get(c_name, {"max_hp": 100, "injured_max": 4})
-            state["player"] = engine.Player(
-                state["account_name"], acc, c_name, armor=1,
-                max_hp=meta["max_hp"], hp=meta["max_hp"], injured_max=meta["injured_max"]
-            )
-            state["enemy"] = engine.create_enemy("Ракетчик")
-            state["match"] = engine.MatchState("Город", "Малый", 350, 7, 4, 4)
-            state["match"].shared_mana = 30
-            state["match"].current_enemies = [state["enemy"]]
-            log_box.controls.clear()
-            add_log(f"Бой начался! Противник: {state['enemy'].name}")
-            show_battle()
-
-        page.add(
-            ft.Text(f"Привет, {state['account_name']}!", size=22, weight=ft.FontWeight.BOLD),
-            ft.Text(f"Баланс: {acc.get('sip', 0)} SIP", size=18, color=ft.Colors.AMBER),
-            char_dropdown,
-            ft.ElevatedButton("В бой (Быстрая схватка)", on_click=start_quick_battle, width=300, height=55),
-            ft.OutlinedButton("Выйти из аккаунта", on_click=lambda _: show_login(), width=300),
-        )
-
-    def show_battle():
-        page.clean()
-        p = state["player"]
-        en = state["enemy"]
-        m = state["match"]
-
-        def use_skill(skill_code: str):
-            if p.dead or not en.alive:
-                return
-            # Используем ваши точные формулы урона из engine.py
-            if skill_code == "A":
-                engine.damage_enemy(en, engine._generic_damage_bonus(p, 17), p, m)
-            elif skill_code == "B" and engine.spend_mana(m, 10):
-                engine.damage_enemy(en, engine._generic_damage_bonus(p, 25), p, m)
-            elif skill_code == "C" and engine.spend_mana(m, 20):
-                engine.damage_enemy(en, engine._generic_damage_bonus(p, 30), p, m)
-            else:
-                page.update()
-                return
-
-            # Ответный ход врага
-            if en.alive:
-                m.shared_mana += 10
-                engine.enemy_attack(en, [p], m, 1)
-            else:
-                add_log("ПОБЕДА! Враг повержен.")
-
-            show_battle()
-
-        abilities = engine.ability_cost_and_help(p)
-        skill_buttons = [
-            ft.ElevatedButton(
-                text=f"{code}: {desc}",
-                on_click=lambda _, c=code: use_skill(c),
-                width=350,
-            )
-            for code, desc in abilities[:4]
-        ]
-
-        page.add(
-            ft.Container(
-                content=ft.Column([
-                    ft.Text(f"ВРАГ: {en.name}", size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.RED_400),
-                    ft.ProgressBar(value=max(0, en.hp) / en.max_hp, color=ft.Colors.RED),
-                    ft.Text(f"HP: {max(0, en.hp)} / {en.max_hp}"),
-                ]),
-                padding=10, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, border_radius=10
-            ),
-            ft.Container(
-                content=ft.Column([
-                    ft.Text(f"БОЕЦ: {p.character} (Армор {p.armor})", size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_400),
-                    ft.ProgressBar(value=max(0, p.hp) / p.max_hp, color=ft.Colors.GREEN),
-                    ft.Text(f"HP: {p.hp} / {p.max_hp}  |  Мана команды: {m.shared_mana}"),
-                ]),
-                padding=10, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, border_radius=10
-            ),
-            ft.Column(skill_buttons, spacing=8),
-            ft.Container(content=log_box, padding=10, bgcolor=ft.Colors.BLACK45, border_radius=8),
-            ft.OutlinedButton("В главное меню", on_click=lambda _: show_menu()),
-        )
-
-    show_login()
-
-ft.app(target=main)
+ft.run(main, assets_dir="assets")
