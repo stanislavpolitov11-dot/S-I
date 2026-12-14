@@ -200,7 +200,7 @@ def main(page: ft.Page):
     page.add(
         ft.Container(
             content=ft.Text("S&I FIGHT 2.3 — FULL EDITION", size=18, weight="bold", color="#FFC107"),
-            padding=ft.padding.only(bottom=4),
+            padding=4,
         ),
         hero_banner,
         ft.Container(
